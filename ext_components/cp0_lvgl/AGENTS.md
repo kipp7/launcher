@@ -50,3 +50,7 @@ Note on `ui_lock.py status` / `CheckLock`: the launcher holds the page UI lock o
 - When changing an argument or return format, update the English, Chinese, and Japanese documents in `docs/`, the corresponding contract, C wrappers, all call sites, and tests.
 - Do not add new uses of deprecated `cp0_process_run_sudo` or `cp0_signal_process_api` `RunSudo`; use the asynchronous sudo signals.
 - Run `ext_components/cp0_lvgl/tests/run_tests.sh` for module regression. Changes involving Linux commands, BlueZ, libcamera, framebuffer, or sudo also require target-platform validation.
+
+## Battery sample hook
+
+`Cp0LvglRunOptions::on_battery_sample` runs on the device BQ27220 worker thread every 3 s with the cached snapshot (60 s cache; `valid == 0` on failed/expired reads) and on the LVGL thread from the SDL 100 ms battery timer with the current read (no cache); it may start before `setup` returns, and the runner clears it and waits for an in-flight callback before teardown. Keep the three `docs/cp0_lvgl*.md` runner sections in sync when the hook contract changes.

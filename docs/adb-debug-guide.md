@@ -51,9 +51,15 @@ What happens under the hood when you turn it on:
 
 The USB controller (dwc2) can run either as a USB **host** or as a USB
 **peripheral**. ADB needs peripheral mode. If the controller is not already in
-peripheral mode, the toggle edits `config.txt` and then shows a **"Reboot?"**
-prompt — choose **Yes** to apply the change. After the reboot ADB comes up
+peripheral mode, the toggle edits `config.txt` (and `tryboot.txt` on boot-guard
+images, which Linux actually boots) and then shows a **"Reboot?"** prompt — choose **Yes** to apply the change. After the reboot ADB comes up
 automatically; you will not be asked again.
+
+Boot-guard images boot Linux from `tryboot.txt`. The `cardputer-adb` helper in
+this launcher keeps both `config.txt` and `tryboot.txt` in sync. An older
+launcher on a boot-guard image edits only `config.txt`, so USB mode toggles do
+not take effect after reboot; update the launcher before flashing or upgrading
+to a boot-guard image.
 
 If the device is already in peripheral mode (the usual case once provisioned),
 ADB starts immediately with **no reboot**.
@@ -183,5 +189,6 @@ Files installed:
 |---------|-----|
 | `adb devices` empty | Make sure the ADB toggle is **on**; try `adb kill-server`; use a USB **data** cable directly to the CM0 (not through a hub). |
 | Device shows `unauthorized` | Authorize your host key (see §4). |
-| Toggle asks to reboot every time | The board could not enter peripheral mode; check `config.txt` has `dtoverlay=dwc2,dr_mode=peripheral` under `[all]`. |
+| Toggle asks to reboot every time | The board could not enter peripheral mode; check `config.txt` (and `tryboot.txt` on boot-guard images) has `dtoverlay=dwc2,dr_mode=peripheral` under `[all]`. |
+| Boot-guard image: ADB toggle has no effect after reboot | The image boots Linux from `tryboot.txt`; update the launcher so `cardputer-adb` syncs both files (older helpers edit only `config.txt`). |
 | Conflicts with the old serial bridge | A single USB controller can host only one gadget; enabling ADB automatically stops the legacy PiBridge serial gadget. |

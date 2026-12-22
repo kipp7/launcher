@@ -33,6 +33,7 @@ cp0_signal_wifi_api({"Status"}, [](int code, std::string payload) {
 
 ```cpp
 struct Cp0LvglRunOptions {
+    std::function<void(const cp0_battery_info_t &info)> on_battery_sample;
     std::function<void()> after_lvgl_init;
     std::function<void()> after_resource_init;
     std::function<bool()> setup;
@@ -54,6 +55,8 @@ runner は 1 プロセスにつき成功する実行を 1 回だけ許可しま�
 runner の再描画 (C4): 初回フレームだけが runner の同期的な `lv_refr_now()` で、しかも runner が idle でない場合に限ります。pause からの復帰、idle 待機、`LV_NO_TIMER_READY` は `pending_full_repaint` を立てるだけにし、次のアクティブな反復で `request_full_repaint()`（`lv_obj_invalidate(lv_screen_active())` と `lv_timer_ready(lv_display_get_refr_timer())`）を呼んで、LVGL タイマー有効のまま `lv_timer_handler()` 内で画面全体を再描画します。idle 中やタイマー無効中に runner ループから同期的に描画してはいけません。この契約は `projects/APPLaunch/tests/test_runner_refresh_contract.py` で固定されています。
 
 `AppPageRoot` は LVGL screen と input group を所有します。`AppPage` は `ui_APP_Container` と top bar を追加し、`AppPageWithBottomBarLayout` は `ui_BOTTOM_Container` を追加します。既存ページには `cp0_lvgl_start_app_page(AppPageRoot&)`、構築とロードには `cp0_lvgl_start_app<PageT>(args...)` を使います。ページの生成と破棄は LVGL スレッドで行い、root screen を手動で削除しないでください。標準 top bar の高さは 20 px です。
+
+`on_battery_sample` はバッテリーをサンプリングするたびに呼ばれます。デバイスでは BQ27220 のバックグラウンドスレッドが 3 秒ごとにキャッシュされた snapshot で呼びます。読み取り成功時は新しいサンプル、失敗時はキャッシュの結果です（有効な snapshot は 60 秒保持され、期限切れまたは未取得の場合は `valid == 0`）。SDL では LVGL スレッドの 100 ms バッテリータイマーから現在の `cp0_battery_read()` の結果を渡します（60 秒キャッシュはありません）。そのため SDL でディープスリープや外部アプリが LVGL タイマーを止めている間は呼ばれません。リスナーは `cp0_lvgl_init()` がバッテリーサービスを起動するときに登録されるため、`options.setup()` が返る前にコールバックが始まる場合があります。呼び出し側は `setup` で作成した状態がすでに存在すると仮定してはいけません。コールバック内で LVGL オブジェクトを触ったり、長くブロックしたり、`info` の参照を保持したりしないでください。例外は内部で破棄されます。終了時は runner がコールバックを解除し、実行中のコールバックを待ってから `teardown` を呼びます。
 
 ## 公開 C ABI
 

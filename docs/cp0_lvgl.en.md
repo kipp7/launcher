@@ -33,6 +33,7 @@ Prefer the C wrappers in `cp0_lvgl_app.h` when one exists; they validate argumen
 
 ```cpp
 struct Cp0LvglRunOptions {
+    std::function<void(const cp0_battery_info_t &info)> on_battery_sample;
     std::function<void()> after_lvgl_init;
     std::function<void()> after_resource_init;
     std::function<bool()> setup;
@@ -54,6 +55,8 @@ Frame hooks: `cp0_lvgl` implements no screen ownership and no UI lock of its own
 Runner refresh (C4): the first frame is the only synchronous `lv_refr_now()` the runner performs, and only when the runner is not idle. A pause/resume, an idle wait and `LV_NO_TIMER_READY` only set `pending_full_repaint`; on the next active iteration `request_full_repaint()` calls `lv_obj_invalidate(lv_screen_active())` and `lv_timer_ready(lv_display_get_refr_timer())`, so the whole-screen repaint runs inside `lv_timer_handler()` with LVGL timers enabled. Do not render synchronously from the runner loop while idle or while timers are disabled. Pinned by `projects/APPLaunch/tests/test_runner_refresh_contract.py`.
 
 `AppPageRoot` owns an LVGL screen and input group. `AppPage` adds the standard content container `ui_APP_Container` and top bar. `AppPageWithBottomBarLayout` adds `ui_BOTTOM_Container`. Use `cp0_lvgl_start_app_page(AppPageRoot&)` for an existing page or `cp0_lvgl_start_app<PageT>(args...)` to construct and load one. Create and destroy page objects on the LVGL thread. The standard top bar is 20 px high.
+
+`on_battery_sample` runs after each battery sample. On the device it runs on the BQ27220 worker thread every 3 s with the cached snapshot: the fresh sample on success, or the cache result on a failed read (the last valid snapshot is kept for 60 s; after that, or before any valid sample, `valid == 0`). On SDL it runs on the LVGL thread from the 100 ms battery timer with the current `cp0_battery_read()` result (there is no 60 s cache), so it does not run while SDL deep sleep or an external app has disabled LVGL timers. The listener is installed when `cp0_lvgl_init()` starts the battery service, so the callback may start before `options.setup()` returns; callers must not assume setup-created state exists in the callback. Do not touch LVGL objects, block for long, or keep the `info` reference inside the callback; exceptions from it are swallowed. On exit the runner clears the callback and waits for an in-flight callback before calling `teardown`.
 
 ## Public C ABI
 
