@@ -9,12 +9,21 @@
 #include "zclaw_binary_installer_backend.h"
 
 #include <memory>
+#include <string>
 
 namespace zclaw {
 
 class HttpCancellationRegistry;
 class ProcessExecutor;
 class LhvHttpClient;
+
+struct ZeroClawReleaseInfo {
+    std::string version;
+    std::string archive_url;
+    std::string archive_sha256;
+};
+
+ZeroClawReleaseInfo zero_claw_release_info();
 
 class LocalBinaryInstallerBackend final : public BinaryInstallerBackend {
 public:
@@ -25,7 +34,7 @@ public:
         std::shared_ptr<LhvHttpClient> http_client = nullptr);
 
     bool prepare_destination(std::string *error) const override;
-    bool binary_ready() const override;
+    BinaryReadiness check_readiness(std::string *error) const override;
     bool install(std::string *error,
                  const ProgressHandler &progress_handler) const override;
 
